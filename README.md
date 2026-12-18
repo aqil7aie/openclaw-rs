@@ -49,3 +49,11 @@ follow the prompts there. Keys stay on the phone.
 android-arm64 with lifecycle scripts disabled, re-applies `kit/patch-app.mjs`,
 and packs `openclaw-rs-<version>.tar.gz`. Verify the npm `dist.shasum`
 before publishing.
+
+The archive must contain **zero hard-link entries**: Bun deduplicates
+`node_modules` with hard links, and tar inside Termux refuses to create
+them (`Permission denied`, seen on a real phone with the first kit).
+`build-kit.sh` dereferences hard links into independent files, packs with
+`--hard-dereference`, and fails if any hard-link entry remains in the
+archive listing. `install.sh` likewise copies with
+`cp -R -P --preserve=mode,timestamps --no-preserve=links` so it never recreates them on the phone.
