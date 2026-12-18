@@ -22,7 +22,9 @@ chmod 700 "$DEST/data" "$DEST/tmp"
 STAGE="$DEST/.app-new.$$"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
-tar -cf - -C "$SRC/app" . | tar --no-same-owner -xf - -C "$STAGE"
+# Never recreate hard links: Android/Termux may refuse them (Permission
+# denied). Copy file contents independently; symlinks stay symlinks.
+cp -R -P --preserve=mode,timestamps --no-preserve=links "$SRC/app/." "$STAGE/"
 for f in env.sh openclaw start stop bionic-bypass.cjs patch-app.mjs harden-config.mjs README.md; do
   [ -f "$SRC/$f" ] && cp -p "$SRC/$f" "$DEST/$f"
 done
