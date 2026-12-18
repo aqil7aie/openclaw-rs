@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+. "$(dirname -- "$0")/env.sh"
+PID_FILE="$BASE/gateway.pid"
+
+if [ ! -f "$PID_FILE" ]; then
+  echo "OpenClaw RS is not running (no pid file)"
+  exit 0
+fi
+PID="$(cat "$PID_FILE")"
+if ! kill -0 "$PID" 2>/dev/null; then
+  rm -f "$PID_FILE"
+  echo "OpenClaw RS is not running"
+  exit 0
+fi
+
+kill "$PID" 2>/dev/null || true
+i=0
+while [ "$i" -lt 20 ] && kill -0 "$PID" 2>/dev/null; do
+  i=$((i + 1))
+  sleep 1
+done
+if kill -0 "$PID" 2>/dev/null; then
+  # Gateway shutdown can hang on sidecars; force-stop our own process only.
+  kill -9 "$PID" 2>/dev/null || true
+  sleep 1
+fi
+rm -f "$PID_FILE"
+command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock || true
+echo "OpenClaw RS stopped"
