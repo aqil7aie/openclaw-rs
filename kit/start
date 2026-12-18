@@ -1,0 +1,41 @@
+#!/bin/sh
+set -eu
+. "$(dirname -- "$0")/env.sh"
+PID_FILE="$BASE/gateway.pid"
+LOG_FILE="$BASE/logs/gateway.log"
+
+if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+  echo "OpenClaw RS already running (pid $(cat "$PID_FILE"))"
+  echo "http://127.0.0.1:18789"
+  exit 0
+fi
+
+if [ ! -f "$OPENCLAW_CONFIG_PATH" ]; then
+  echo "No config yet. Run the installer again or: $BASE/openclaw onboard"
+  exit 1
+fi
+
+# Keep Android from freezing Termux while the gateway runs (best effort).
+command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
+
+nohup node "$BASE/app/node_modules/openclaw/openclaw.mjs" \
+  gateway run --port 18789 --bind loopback >>"$LOG_FILE" 2>&1 &
+echo $! >"$PID_FILE"
+
+# First start is slow (tens of seconds). Wait for health, up to 3 minutes.
+i=0
+while [ "$i" -lt 90 ]; do
+  if node -e "fetch('http://127.0.0.1:18789/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then
+    echo "OpenClaw RS ready: http://127.0.0.1:18789"
+    exit 0
+  fi
+  if ! kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+    echo "Gateway exited during startup. Last log lines:"
+    tail -30 "$LOG_FILE" || true
+    exit 1
+  fi
+  i=$((i + 1))
+  sleep 2
+done
+echo "Gateway still starting; check $LOG_FILE"
+echo "http://127.0.0.1:18789"
