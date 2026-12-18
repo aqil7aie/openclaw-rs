@@ -1,0 +1,5 @@
+#!/bin/sh
+# OpenClaw CLI pinned to the RS kit state (~/openclaw-rs/data).
+set -eu
+. "$(dirname -- "$0")/env.sh"
+exec node "$BASE/app/node_modules/openclaw/openclaw.mjs" "$@"
